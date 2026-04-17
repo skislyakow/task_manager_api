@@ -9,12 +9,12 @@ from drf_spectacular.views import SpectacularRedocView
 urlpatterns = [
     path('admin', admin.site.urls),
     path(
-        'api/v1/auth/jwt/create',
+        'api/v1/auth/jwt/create/',
         TokenObtainPairView.as_view(),
         name='token_create'
     ),
     path(
-        'api/v1/auth/jwt/refresh',
+        'api/v1/auth/jwt/refresh/',
         TokenRefreshView.as_view(),
         name='token_refresh'
     ),
