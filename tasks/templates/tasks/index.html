@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Task Manager</title>
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; }
+    .hidden { display: none; }
+    .task { border: 1px solid #ddd; padding: 1rem; margin: 0.5rem 0; border-radius: 4px; }
+    .status-new { border-left: 4px solid #ffc107; }
+    .status-in_progress { border-left: 4px solid #17a2b8; }
+    .status-done { border-left: 4px solid #28a745; }
+    input, textarea, button { margin: 0.25rem 0; padding: 0.5rem; width: 100%; box-sizing: border-box; }
+    .error { color: #dc3545; }
+  </style>
+</head>
+<body>
+  <h1>📋 Task Manager</h1>
+
+  <!-- Авторизация -->
+  <div id="auth-section">
+    <input type="text" id="username" placeholder="Логин">
+    <input type="password" id="password" placeholder="Пароль">
+    <button onclick="login()">Войти</button>
+    <p id="auth-error" class="error"></p>
+  </div>
+
+  <!-- Интерфейс задач (скрыт до авторизации) -->
+  <div id="app-section" class="hidden">
+    <button onclick="logout()">Выйти</button>
+    
+    <h3>➕ Новая задача</h3>
+    <input type="text" id="task-title" placeholder="Заголовок">
+    <textarea id="task-desc" placeholder="Описание"></textarea>
+    <select id="task-status">
+      <option value="new">Новая</option>
+      <option value="in_progress">В работе</option>
+      <option value="done">Готово</option>
+    </select>
+    <button onclick="createTask()">Создать</button>
+
+    <h3>📚 Мои задачи</h3>
+    <div id="tasks-list"></div>
+    <button onclick="loadTasks()">🔄 Обновить</button>
+  </div>
+
+  <script>
+    const API = 'http://127.0.0.1:8000/api/v1';
+    let token = localStorage.getItem('task_token');
+
+    // Проверка токена при загрузке
+    if (token) {
+      document.getElementById('auth-section').classList.add('hidden');
+      document.getElementById('app-section').classList.remove('hidden');
+      loadTasks();
+    }
+
+    async function login() {
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+      
+      const res = await fetch(`${API}/auth/jwt/create/`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username, password})
+      });
+      
+      if (res.ok) {
+        const data = await res.json();
+        token = data.access;
+        localStorage.setItem('task_token', token);
+        document.getElementById('auth-section').classList.add('hidden');
+        document.getElementById('app-section').classList.remove('hidden');
+        loadTasks();
+      } else {
+        document.getElementById('auth-error').textContent = 'Неверный логин или пароль';
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('task_token');
+      token = null;
+      location.reload();
+    }
+
+    async function loadTasks() {
+      const res = await fetch(`${API}/tasks/`, {
+        headers: {'Authorization': `Bearer ${token}`}
+      });
+      const data = await res.json();
+      const list = document.getElementById('tasks-list');
+      list.innerHTML = '';
+      
+      data.results?.forEach(task => {
+        const div = document.createElement('div');
+        div.className = `task status-${task.status}`;
+        div.innerHTML = `
+          <strong>${task.title}</strong> 
+          <small>(${task.status})</small>
+          <p>${task.description}</p>
+          <small>Создано: ${new Date(task.created_at).toLocaleString()}</small>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    async function createTask() {
+      const title = document.getElementById('task-title').value;
+      const description = document.getElementById('task-desc').value;
+      const status = document.getElementById('task-status').value;
+      
+      const res = await fetch(`${API}/tasks/`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({title, description, status})
+      });
+      
+      if (res.ok) {
+        document.getElementById('task-title').value = '';
+        document.getElementById('task-desc').value = '';
+        loadTasks();
+      } else {
+        alert('Ошибка при создании задачи');
+      }
+    }
+  </script>
+</body>
+</html>
